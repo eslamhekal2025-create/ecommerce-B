@@ -1,7 +1,6 @@
 import { userModel } from "../../Model/user.model.js";
 import bcrypt from "bcrypt"
 import jwt from "jsonwebtoken";
-import upload from "../../MiddleWare/uploadImages.js";
 
 
 
@@ -11,7 +10,7 @@ export const signUp = async (req, res) => {
 
     const image = req.file
       ? `${req.protocol}://${req.get('host')}/uploads/${req.file.filename}`
-      : ``; 
+      : `https://th.bing.com/th/id/OIP.NV-x3Km5_nHK2ZcRuqV5OgHaHa?w=194&h=194&c=7&r=0&o=7&dpr=1.3&pid=1.7&rm=3`; 
 
     const existingUser = await userModel.findOne({ email });
     if (existingUser) {
@@ -29,34 +28,30 @@ export const signUp = async (req, res) => {
       role: 'admin',
       image,
     });
-
     await newUser.save();
-console.log(newUser)
+    console.log(newUser)
     res.status(201).json({ message: 'User registered successfully', success: true, newUser });
   } catch (error) {
     console.error('Signup error:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
   }
 };
-
+ 
 
 export const signIn = async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    // Check if user exists
     const user = await userModel.findOne({ email });
     if (!user) {
       return res.status(400).json({ message: "Invalid email or password" });
     }
 
-    // Check if password is correct
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
       return res.status(400).json({ message: "Invalid email or password" });
     }
 
-    // Generate JWT Token
     const token = jwt.sign({ userId: user._id, role: user.role }, process.env.JWT_SECRET, {
       expiresIn: "7d",
     });
@@ -112,12 +107,13 @@ export const signIn = async (req, res) => {
           success: false
         });
       }
-  
+
       res.status(200).json({
         message: "User deleted successfully",
         success: true,
         data: userDel
       });
+
     } catch (error) {
       res.status(500).json({
         message: "Something went wrong",
@@ -135,13 +131,13 @@ export const signIn = async (req, res) => {
       if (!['user', 'admin',"moderator"].includes(role)) {
         return res.status(400).json({ success: false, message: "Invalid role provided" });
       }
-  
+
       const updatedUser = await userModel.findByIdAndUpdate(
         userId,
         { role },
         { new: true }
       );
-  
+
       if (!updatedUser) {
         return res.status(404).json({ success: false, message: "User not found" });
       }
@@ -178,11 +174,9 @@ export const updateUserImage = async (req, res) => {
     if(userId!==id){
       return res.status(400).json({message:"You do not user"})
     }
-    // تحقق من وجود صورة مرفوعة
     if (!req.file) {
       return res.status(400).json({ message: 'No image provided' });
     }
-
     const updatedUser = await userModel.findByIdAndUpdate(
       id,
       { image: `/uploads/${req.file.filename}` }, // نحفظ المسار النسبي
@@ -199,3 +193,11 @@ export const updateUserImage = async (req, res) => {
   }
 };
 
+export const deleteUsers = async (req, res) =>{
+  try {
+    await userModel.deleteMany()
+    res.status(200).json({message:"allUserDeleted",success:true})
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+}

@@ -1,119 +1,87 @@
-import { CartModel } from "../../Model/Cart.model.js";
 import { OrderModel } from "../../Model/Order.model.js";
+import { CartModel } from "../../Model/Cart.model.js";
 
-
-export const checkOut= async (req, res) => {
+export const createOrder = async (req, res) => {
   try {
-    const userId = req.userId;
+    const { address, city, phone, paymentMethod } = req.body;
 
-    const cart = await CartModel.findOne({ userId }).populate("products.productId");
+    const cart = await CartModel.findOne({ user: req.userId }).populate("items.product");
 
-    if (!cart || cart.products.length === 0) {
-      return res.status(400).json({ message: "Cart is empty" });
+    if (!cart || cart.items.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Cart is empty",
+      });
     }
 
-    let totalPrice = 0;
+    // 🔥 تحويل الكارت ل Order Items
+    const orderItems = cart.items.map(item => ({
+      product: item.product._id,
+      quantity: item.quantity,
+      price: item.product.price,
+    }));
 
-    cart.products.forEach(item => {
-      if (item.productId && item.productId.price) {
-        totalPrice += item.productId.price * item.quantity;
-      }
-    });
-    const newOrder = new OrderModel({
-      userId,
-      products: cart.products,
-      totalPrice
+    const order = await OrderModel.create({
+      user: req.userId,
+      items: orderItems,
+      totalAmount: cart.totalAmount,
+      shippingAddress: {
+        address,
+        city,
+        phone,
+      },
+      paymentMethod,
     });
 
-    await newOrder.save();
-    cart.products = [];
-    await cart.save();
-    res.status(201).json({ message: "Order placed successfully",success:true, order: newOrder });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ message: "Checkout failed" });
+    // 🔥 امسح الكارت بعد الأوردر
+    await CartModel.findOneAndDelete({ user: req.userId });
+
+    return res.json({
+      success: true,
+      message: "Order placed successfully",
+      data: order,
+    });
+
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
   }
-}
+};
 
 export const getAllOrders = async (req, res) => {
   try {
-    const orders = await OrderModel.find({})
-      .populate('userId', 'name email phone') // لو حابب تعرض بيانات المستخدم
-      .populate('products.productId'); // جلب تفاصيل المنتجات
-
-    res.status(200).json({
-      message: "All orders retrieved successfully.",
-      success: true,
-      data: orders
-    });
+    const allOrders=await OrderModel.find().populate("user", "name email").populate("items.product")
+      .sort({ createdAt: -1 }); 
+res.status(200).json({message:"all orders",success:true,data:allOrders})
   } catch (error) {
-    res.status(500).json({
-      message: "Failed to retrieve orders.",
-      success: false,
-      error: error.message
-    });
-  }
-};
+  return res.status(500).json({
+    success: false,
+    message: error.message
+  });
+}
+}
 
-
-
-export const getUserOrders = async (req, res) => {
-  const userId = req.userId;
-
+export const getMyOrders = async (req, res) => {
   try {
-    const orders = await OrderModel.find({ userId })
-      .populate('products.productId')
-      .populate('userId', 'name email phone');
-
-    if (!orders || orders.length === 0) {
-      return res.status(200).json({
-        data: [],
-        count: 0,
-        success: true,
-        message: 'No orders found for this user.',
-      });
-    }
-
-    const formattedOrders = orders.map(order => {
-      const formattedProducts = order.products.map(item => {
-        const product = item.productId;
-
-        return {
-          _id: product?._id,
-          name: product?.name,
-          price: product?.price,
-          images: product?.images,
-          description: product?.description,
-          quantity: item.quantity || 1,
-
-        };
-      });
-
-      return {
-        products: formattedProducts,
-        totalPrice: order.totalPrice,
-        status: order.status,
-        userInfo: order.userId,
-        createdAt: order.createdAt, 
-
-      };
-    });
-
-    return res.status(200).json({
-      data: formattedOrders,
-      count: formattedOrders.length,
+    const myOrders = await OrderModel
+      .find({ user: req.userId })
+      .populate("items.product").populate("user","name email")
+      .sort({ createdAt: -1 }); 
+    res.status(200).json({
       success: true,
+      message: "These are my orders",
+      data: myOrders
     });
 
   } catch (error) {
-    console.error("❌ Error in getUserOrders:", error.message);
     return res.status(500).json({
       success: false,
-      message: "Internal server error. Please try again later.",
+      message: error.message,
     });
   }
 };
-
 
 
 export const updateOrderStatus = async (req, res) => {
@@ -121,59 +89,55 @@ export const updateOrderStatus = async (req, res) => {
     const { orderId } = req.params;
     const { status } = req.body;
 
-    const updatedOrder = await OrderModel.findByIdAndUpdate(
-      orderId,
-      { status },
-      { new:true}
-    );
+    // ✅ allowed statuses
+    const validStatuses = ["pending", "confirmed", "shipped", "delivered"];
 
-    if (!updatedOrder) {
-      return res.status(404).json({ success: false, message: "Order not found" });
+    if (!validStatuses.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid status value",
+      });
     }
 
-    res.status(200).json({ success: true, message: "Order status updated", data: updatedOrder });
-  } catch (error) {
-    res.status(500).json({ success: false, message: "Something went wrong", error: error.message });
-  }
+    const order = await OrderModel.findById(orderId);
+
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        message: "Order not found",
+      });
+    }
+
+
+    // 🔥 (اختياري احترافي) منع الرجوع في الحالة
+   const statusFlow = {
+  pending: 0,
+  confirmed: 1,
+  shipped: 2,
+  delivered: 3,
 };
 
-
-export const deleteAllOrders = async (req, res) => {
-  try {
-    if (req.userRole !== "admin") {
-      return res.status(403).json({ message: "Unauthorized", success: false });
+    if (statusFlow[status] < statusFlow[order.status]) {
+      return res.status(400).json({
+        success: false,
+        message: "Cannot revert order status",
+      });
     }
+console.log("stat",status)
 
-    await OrderModel.deleteMany({});
-    res.status(200).json({
-      message: "All orders have been deleted successfully.",
+    order.status = status;
+    await order.save();
+    return res.json({
       success: true,
+      message: "Order status updated successfully",
+      data: order,
     });
+
   } catch (error) {
-    res.status(500).json({
-      message: "Failed to delete orders.",
+    return res.status(500).json({
       success: false,
-      error: error.message,
+      message: error.message,
     });
   }
 };
-export const deleteorder = async (req, res) => {
-  const {id}=req.params
-try {
-  const product=await OrderModel.findByIdAndDelete(id)
-res.status(200).json({message:"sex delete",product,success:true})
-} catch (error) {
-  console.log(error)
-}  
-}
 
-export const OrderDet = async (req, res) => {
-try {
-  const {id}=req.params
-  const order=await OrderModel.findById(id)
-
-  res.status(200).json({message:"Takeorder",success:true,data:order})
-} catch (error) {
-  console.log(error)
-}
-}

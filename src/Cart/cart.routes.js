@@ -1,11 +1,25 @@
-import express from "express";
-import { authMiddleware } from "../../MiddleWare/MiddleWare.js";
-import { addToCart, getCart,deleteProductCart,updateCartQuantity } from "./Cart.controller.js";
+// routes/cart.routes.js
+import express from 'express';
+import { 
+  getCart, 
+  addProductToCart, 
+  updateCartItem, 
+  removeFromCart, 
+  clearCart ,
+  deleteAllProductFromAllCart
+} from './Cart.controller.js';
+import { authMiddleware } from '../../MiddleWare/MiddleWare.js';
 
-export const CartRouter=express.Router()
+const CartRouter = express.Router();
 
-CartRouter.put("/update-Quantity",authMiddleware,updateCartQuantity)
-CartRouter.post("/AddToCart",authMiddleware,addToCart)
-CartRouter.get("/getCart",authMiddleware,getCart)
-CartRouter.delete("/deleteProductCart/:id",authMiddleware,deleteProductCart)
-CartRouter.put('/updateQuntatiy',authMiddleware,updateCartQuantity);
+
+// 🔥 Routes متطابقة مع Frontend
+CartRouter.get('/cart', authMiddleware,getCart);                   
+CartRouter.post('/cart',authMiddleware,addProductToCart);                  
+CartRouter.put('/cart',authMiddleware,updateCartItem);           
+CartRouter.delete('/cart/:productId',authMiddleware,removeFromCart); 
+CartRouter.delete('/cart/clear',authMiddleware,clearCart);
+CartRouter.delete('/cart/clear',authMiddleware,clearCart);
+CartRouter.delete('/deleteAllCarts',authMiddleware,deleteAllProductFromAllCart);
+
+export default CartRouter;

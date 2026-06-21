@@ -1,15 +1,12 @@
-import { authMiddleware, isAdmin } from "../../MiddleWare/MiddleWare.js";
-import { checkOut, deleteAllOrders, deleteorder, getAllOrders,getUserOrders, OrderDet, updateOrderStatus } from "./Order.controller.js";
 import express from "express";
+import { authMiddleware,isAdmin } from '../../MiddleWare/MiddleWare.js';
+import { createOrder, getAllOrders, getMyOrders, updateOrderStatus } from "./Order.controller.js";
 
-const OrderRouter = express.Router();
-OrderRouter.post("/checkOut",authMiddleware,checkOut);
-OrderRouter.post("/updateOrderStatus/:orderId",updateOrderStatus);
-OrderRouter.get("/getOrders",getAllOrders);
-OrderRouter.get("/getMeOrders",authMiddleware,getUserOrders);
-OrderRouter.delete("/deleteAllOrders",authMiddleware,deleteAllOrders);
-OrderRouter.delete("/deleteorder/:id",deleteorder);
-OrderRouter.get("/OrderDet/:id",OrderDet);
+const orderRouter = express.Router();
 
-export default OrderRouter;
+orderRouter.post("/CheckOut",authMiddleware, createOrder);
+orderRouter.put("/status/:orderId", authMiddleware, isAdmin, updateOrderStatus);
+orderRouter.get("/getMyOrders",authMiddleware, getMyOrders);
+orderRouter.get("/getAllOrders",authMiddleware,isAdmin, getAllOrders);
 
+export default orderRouter;

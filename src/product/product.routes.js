@@ -1,33 +1,76 @@
-import { addProduct, addReviewToProduct, deleteAllProducts, deleteReview, editReview, getAllProducts, getCategoryProduct, getFilterCat, productDetails, removeProduct, searchProducts } from "./product.controller.js"
 import express from "express";
-import multer from "multer";
-import { authMiddleware } from "../../MiddleWare/MiddleWare.js";
-
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, "uploads/");
-  },
-  filename: (req, file, cb) => {
-    cb(null, Date.now() + "-" + file.originalname);
-  },
-});
-
-const upload = multer({ storage });
+import {
+  createProduct,
+  getProducts,
+  getProductById,
+  updateProduct,
+  deleteProduct,
+  deleteAllProduct,
+  aggregateProduct,
+  getProductByCat
+} from "./product.controller.js";
+  import { upload } from "../../MiddleWare/uploadImages.js";
 
 
-const ProductRouter = express.Router()
-ProductRouter.post("/addProduct",upload.array("images", 5),addProduct)
-ProductRouter.get("/getAllProducts",getAllProducts)
-ProductRouter.get("/productDetails/:id",productDetails)
-ProductRouter.delete("/removeProduct/:id",removeProduct)
-ProductRouter.get("/searchProducts",searchProducts)
-ProductRouter.get("/getCategoryProduct",getCategoryProduct)
-ProductRouter.get("/getProductsCat/:category",getFilterCat)
-ProductRouter.post("/addProductReview/:productId", authMiddleware, addReviewToProduct);
-ProductRouter.put("/editProductReview/:productId/:reviewId", authMiddleware, editReview);
-ProductRouter.delete("/deleteProductReview/:productId/:reviewId", authMiddleware, deleteReview);
-ProductRouter.delete("/deleteAllProducts", deleteAllProducts);
+const productRouter = express.Router();
+
+
+// add product with images
+productRouter.post(
+  "/addProduct",
+  upload.array("images",5),
+  createProduct
+);
+
+
+// get all products
+productRouter.get(
+  "/products",
+  getProducts
+);
+
+
+// get single product
+productRouter.get(
+  "/product/:id",
+  getProductById
+);
+
+// get per category
+
+productRouter.get(
+  "/oneCategory",
+  aggregateProduct
+);
+
+productRouter.get(
+  "/oneCategory",
+  aggregateProduct
+);
+
+
+productRouter.get("/products-by-category", getProductByCat);
+
+// update product
+productRouter.put(
+  "productUpdate/:id",
+  upload.array("images",5),
+  updateProduct
+);
+
+
+productRouter.delete(
+  "/productDel/:id",
+  deleteProduct
+);
+
+productRouter.delete(
+  "/deleteAllProduct",
+  deleteAllProduct
+);
 
 
 
-export default ProductRouter;
+
+
+export default productRouter;

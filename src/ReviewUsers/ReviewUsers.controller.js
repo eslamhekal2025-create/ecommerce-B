@@ -37,13 +37,15 @@ try {
   const { id } = req.params;
 
   const deletedReview = await ReviewUsers.findByIdAndDelete(id)
-  
+
   if (!deletedReview) {
     return res.status(404).json({ message: "i don't found Review" });
   }
-  res.status(200).json({message:"Review is Bying",success:true})
-} catch (error) {
- console.log(error) 
-}
 
+  res.status(200).json({message:"Review is Bying",success:true})
+
+}
+ catch (error) {
+  console.log(error) 
+}
 }

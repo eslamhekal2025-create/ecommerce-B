@@ -1,17 +1,48 @@
 import mongoose from "mongoose";
 
-const orderSchema = new mongoose.Schema({
-  userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
-  products: [
-    {
-      productId: { type: mongoose.Schema.Types.ObjectId, ref: "Product" },
-      quantity: { type: Number, required: true }
-    }
-  ],
-  totalPrice: { type: Number, required: true },
-  status: { type: String, default: "pending" }, // ممكن تبقى: pending - paid - canceled
-  createdAt: { type: Date, default: Date.now },
+const OrderSchema = new mongoose.Schema(
+  {
+    user: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
 
-},{timestamps:true});
+    items: [
+      {
+        product: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: "Product",
+        },
+        quantity: Number,
+        price: Number, 
+      },
+    ],
 
-export const OrderModel = mongoose.model("Order", orderSchema);
+    totalAmount: {
+      type: Number,
+      required: true,
+    },
+
+    shippingAddress: {
+      address: String,
+      city: String,
+      phone: String,
+    },
+
+    paymentMethod: {
+      type: String,
+      enum: ["cash", "card"],
+      default: "cash",
+    },
+
+    status: {
+      type: String,
+      enum: ["confirmed", "paid", "shipped", "delivered"],
+      default: "pending",
+    },
+  },
+  { timestamps: true }
+);
+
+export const OrderModel = mongoose.model("Order", OrderSchema);
